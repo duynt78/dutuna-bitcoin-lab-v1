@@ -1,47 +1,17 @@
-const PREFIX = "dutuna:btc:v13:";
-function configured() {
-  return process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN;
+const P="dutuna:btc:v14:";
+const configured=()=>!!(process.env.UPSTASH_REDIS_REST_URL&&process.env.UPSTASH_REDIS_REST_TOKEN);
+async function cmd(...args){
+  if(!configured())return null;
+  const base=process.env.UPSTASH_REDIS_REST_URL.replace(/\/$/,"");
+  const r=await fetch(base+"/"+args.map(x=>encodeURIComponent(String(x))).join("/"),{headers:{Authorization:"Bearer "+process.env.UPSTASH_REDIS_REST_TOKEN}});
+  if(!r.ok)throw new Error("Redis HTTP "+r.status);
+  const j=await r.json();return j.result;
 }
-async function redis(command) {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
-  const res = await fetch(url.replace(/\/$/,"") + "/" + command.map(v=>encodeURIComponent(String(v))).join("/"), {
-    headers: { Authorization: `Bearer ${token}` }
-  });
-  if (!res.ok) throw new Error(`Redis error ${res.status}`);
-  const data = await res.json();
-  return data.result;
-}
-export async function getJSON(key) {
-  if (!configured()) return null;
-  const raw = await redis(["GET", PREFIX + key]);
-  if (!raw) return null;
-  try { return JSON.parse(raw); } catch { return null; }
-}
-export async function setJSON(key, value, ttl=2592000) {
-  if (!configured()) return false;
-  await redis(["SET", PREFIX + key, JSON.stringify(value), "EX", ttl]);
-  return true;
-}
-export async function appendEvent(address, event) {
-  if (!configured()) return false;
-  const key = PREFIX + "events:" + address;
-  await redis(["LPUSH", key, JSON.stringify(event)]);
-  await redis(["LTRIM", key, "0", "99"]);
-  return true;
-}
-export async function getEvents(address) {
-  if (!configured()) return [];
-  const raw = await redis(["LRANGE", PREFIX + "events:" + address, "0", "99"]);
-  return (raw || []).map(v=>{ try{return JSON.parse(v)}catch{return null} }).filter(Boolean);
-}
-export async function registerAddress(address) {
-  if (!configured()) return false;
-  await redis(["SADD", PREFIX + "addresses", address]);
-  return true;
-}
-export async function listAddresses() {
-  if (!configured()) return [];
-  return (await redis(["SMEMBERS", PREFIX + "addresses"])) || [];
-}
+export const storageEnabled=configured;
+export async function getJSON(k){const x=await cmd("GET",P+k);if(!x)return null;try{return JSON.parse(x)}catch{return null}}
+export async function setJSON(k,v,ttl=2592000){await cmd("SET",P+k,JSON.stringify(v),"EX",ttl);return configured()}
+export async function pushEvent(a,e){await cmd("LPUSH",P+"events:"+a,JSON.stringify(e));await cmd("LTRIM",P+"events:"+a,0,99)}
+export async function getEvents(a){const x=await cmd("LRANGE",P+"events:"+a,0,99);return(x||[]).map(s=>{try{return JSON.parse(s)}catch{return null}}).filter(Boolean)}
+export async function addAddress(a){await cmd("SADD",P+"watchlist",a)}
+export async function removeAddress(a){await cmd("SREM",P+"watchlist",a);await cmd("DEL",P+"snapshot:"+a);await cmd("DEL",P+"events:"+a)}
+export async function listAddresses(){return(await cmd("SMEMBERS",P+"watchlist"))||[]}

@@ -1,8 +1,13 @@
 {
   "name": "dutuna-bitcoin-lab",
-  "version": "1.3.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vercel dev", "check": "node --check api/address.js && node --check api/addresses.js && node --check api/whales.js && node --check api/network.js && node --check api/cron/watch.js && node --check lib/bitcoin.js && node --check lib/store.js" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "dev": "vercel dev",
+    "check": "node --check api/address.js && node --check api/addresses.js && node --check api/watchlist.js && node --check api/transactions.js && node --check api/whales.js && node --check api/network.js && node --check api/cron/watch.js && node --check lib/bitcoin.js && node --check lib/store.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

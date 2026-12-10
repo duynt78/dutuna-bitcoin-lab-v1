@@ -1,56 +1,70 @@
-# DUTUNA BITCOIN LAB V1.3
+# DUTUNA BITCOIN LAB V1.4
 
-Bitcoin public-chain intelligence dashboard for Vercel. Mobile-first, vanilla HTML/JS, Node.js serverless API routes.
+Mobile-first public Bitcoin blockchain analytics dashboard for Vercel.
 
-## Included
-- Network monitor: BTC/USD, block height, mempool size, recommended fee.
-- Address analysis: balance, received/spent totals, transaction count, first-check baseline, balance-change event history.
-- Multi-address balance: up to 20 addresses per request, CSV export in browser.
-- Whale tracker: scans the two newest blocks for transactions above a user threshold.
-- Dormant wallet workflow: address-watch foundation. It does **not** discover every dormant wallet or identify owners.
-- Research Lab: BTC-to-satoshi calculator and security notes.
-- Bitcoin address checksum validation for Base58Check and Bech32/Bech32m.
-- Optional Upstash Redis persistence and optional Telegram notifications.
+## What's new in V1.4
+- Persistent multi-address watchlist (up to 100) using Upstash Redis.
+- Address analysis with balance, received/spent totals, tx counts and change events.
+- Watchlist add/remove API and UI.
+- Daily Cron checks up to 20 addresses from the Redis watchlist.
+- Optional Telegram notifications for detected balance changes.
+- Address transaction history (latest page returned by mempool.space).
+- Multi-address balance lookup (up to 100 per request) + CSV export.
+- Whale scanner across 1–50 recent blocks (bounded concurrency) with explicit total-output caveat.
+- Network monitor (BTC/USD, block height, mempool and recommended fees).
+- Base58Check and Bech32/Bech32m checksum validation.
+- Vanilla HTML/CSS/JS; no frontend framework and no wallet connection.
 
-## Deploy to Vercel
-1. Extract this ZIP and upload the **contents** to the root of your GitHub repository (keep `api/` and `lib/` folders).
-2. Import/connect the repository in Vercel.
-3. Framework Preset: `Other`. Build Command: leave blank. Output Directory: leave blank. Root Directory: folder containing `index.html`, `api/`, and `lib/`.
-4. Deploy.
-5. Optional environment variables in Vercel Project Settings → Environment Variables:
+## Deploy
+1. Extract ZIP; upload all contents to the root of the GitHub repository. Preserve `api/` and `lib/`.
+2. Import repository into Vercel. Framework Preset: Other. Leave Build Command and Output Directory blank.
+3. Add environment variables (optional except CRON_SECRET if Cron is to run):
    - `UPSTASH_REDIS_REST_URL`
    - `UPSTASH_REDIS_REST_TOKEN`
    - `CRON_SECRET`
-   - `DEFAULT_WATCH_ADDRESS`
    - `TELEGRAM_BOT_TOKEN`
    - `TELEGRAM_CHAT_ID`
-6. Redeploy after changing environment variables.
+4. Redeploy Production.
 
-## Important behavior
-- Without Upstash, live lookups work but cross-request watch history is not persistent.
-- Configure both Upstash variables for persistent address snapshots/events.
-- Telegram alerts are disabled unless both Telegram variables are configured.
-- The scheduled Cron checks only `DEFAULT_WATCH_ADDRESS`, once daily at the configured Vercel schedule. It does not scan every address typed into the website.
-- `api/whales` scans only the two newest blocks; this is a recent-block sample, not a complete whale-monitoring index.
-- First address check creates a baseline and does not send a notification for historical activity.
-- Public mempool.space endpoints are rate-limited and may be temporarily unavailable.
-- This is analytics software, not an investment recommendation.
+## API
+- `GET /api/network`
+- `GET /api/address?address=BTC_ADDRESS`
+- `POST /api/addresses` (up to 100 addresses) body `{ "addresses": ["..."] }`
+- `GET /api/watchlist`
+- `POST /api/watchlist` body `{ "address": "..." }`
+- `DELETE /api/watchlist` body `{ "address": "..." }`
+- `GET /api/transactions?address=BTC_ADDRESS`
+- `GET /api/whales?min_btc=100&blocks=2` (blocks: 1–50)
+- `GET /api/cron/watch` with `Authorization: Bearer CRON_SECRET`
+
+## Behavior and limits
+- Upstash is required for a persistent watchlist. Without it, address lookups and public network endpoints work, but watchlist operations cannot be persisted.
+- Cron runs daily at the schedule in `vercel.json`; it checks at most 20 addresses from the Upstash watchlist per run. Vercel plan limits and cron availability can change; verify your plan.
+- The first snapshot is a baseline. Notifications are only generated on later observed balance changes.
+- The address endpoint automatically registers a looked-up address in the watchlist when storage is configured.
+- Whale scanner scans up to 50 recent blocks on request. Requests are bounded to five concurrent block lookups; mempool.space may return only a subset of transactions for a block endpoint, so this is not guaranteed to cover every transaction in every block.. It is not a full historical whale index; output total includes change and multiple outputs and does not identify a person.
+- Transaction endpoint currently returns the latest transaction page; pagination UI is not included.
+- mempool.space public API may rate-limit requests.
+- Redis REST command requests and Telegram sends are optional external services. Check their current quotas/pricing before enabling.
 
 ## Security
-- Never enter private keys, seed phrases, wallet passwords, or exchange credentials.
-- The application does not create, sign, broadcast, or spend Bitcoin transactions.
-- No paid service is activated automatically. Upstash and Vercel quotas/pricing depend on the provider and account; check current limits before enabling.
-- Keep all secrets in Vercel Environment Variables. Never commit `.env` files or tokens to GitHub.
+- Never enter seed phrases, private keys, wallet passwords or exchange credentials.
+- The app never signs, broadcasts or spends Bitcoin.
+- Never commit `.env` or secrets to GitHub. Configure secrets only in Vercel Environment Variables.
+- No paid service is activated automatically. Provider quotas/pricing depend on account and current terms.
 
-## Local checks
-- Node.js 18+
-- `npm install -g vercel`
-- `vercel dev`
-- `npm run check`
+## Local validation
+Node.js 18+:
+```bash
+npm run check
+```
+For local Vercel runtime:
+```bash
+npm install -g vercel
+vercel dev
+```
 
-## API routes
-- `GET /api/network`
-- `GET /api/address?address=...`
-- `POST /api/addresses` with `{ "addresses": ["..."] }`
-- `GET /api/whales?min_btc=100`
-- `GET /api/cron/watch` (Vercel Cron + `CRON_SECRET`)
+## V1.4.1 limits update
+- Multi-Balance accepts up to 100 unique addresses per request. Upstream lookups use concurrency 10 to reduce rate-limit pressure.
+- Whale Tracker accepts 1–50 recent blocks. It uses at most five concurrent block requests.
+- mempool.space may return only a subset of a block's transactions. This is a recent-block sample, not a complete full-block or historical index.
