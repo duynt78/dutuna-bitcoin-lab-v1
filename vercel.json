@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/cron/genesis-watch",
+      "path": "/api/cron/address-watch",
       "schedule": "0 0 * * *"
     }
   ]

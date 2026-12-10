@@ -1,7 +1,9 @@
 {
-  "name": "dutuna-bitcoin-lab-v1",
-  "version": "1.1.0",
+  "name": "dutuna-bitcoin-lab-v1-2",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vercel dev" }
+  "engines": {
+    "node": ">=20"
+  }
 }
