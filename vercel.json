@@ -1,9 +1,4 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
-      "path": "/api/cron/address-watch",
-      "schedule": "0 0 * * *"
-    }
-  ]
+  "functions": { "api/**/*.js": { "maxDuration": 10 } },
+  "crons": [{ "path": "/api/cron/watch", "schedule": "0 0 * * *" }]
 }
